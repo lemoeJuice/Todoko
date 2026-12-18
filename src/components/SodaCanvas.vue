@@ -72,17 +72,17 @@ function syncCanvasSize(immediate = false): void {
 }
 
 function spawnBubble(crestX: number, height: number, burst = false): void {
-  if (bubbles.length > 26) return
-  const r = burst ? 1.1 + Math.random() * 1.9 : 1.3 + Math.random() * 2.3
+  if (bubbles.length > 9) return
+  const x = 14 + Math.random() * Math.max(12, crestX - 24)
   bubbles.push({
-    x: crestX - 6 + Math.random() * 14,
-    y: 4 + Math.random() * Math.max(8, height - 8),
-    vx: (burst ? 0.35 : 0.12) + Math.random() * 0.28,
-    vy: -(0.18 + Math.random() * 0.36),
-    r,
+    x,
+    y: burst ? height * 0.45 + Math.random() * height * 0.45 : height + 2,
+    vx: 0.05 + Math.random() * 0.09,
+    vy: -(0.14 + Math.random() * 0.16),
+    r: 2.3 + Math.random() * 2.1,
     phase: Math.random() * Math.PI * 2,
     life: 0,
-    maxLife: (burst ? 38 : 55) + Math.random() * 45
+    maxLife: 95 + Math.random() * 70
   })
 }
 
@@ -131,7 +131,6 @@ function draw(time: number): void {
   const fillCol = useOverduePalette ? OVERDUE_PALETTE.fill : pal.fill
   const fillBackCol = useOverduePalette ? OVERDUE_PALETTE.fillBack : pal.fillBack
   const waveCol = useOverduePalette ? OVERDUE_PALETTE.wave : pal.wave
-  const bubbleCol = useOverduePalette ? OVERDUE_PALETTE.bubble : pal.bubble
 
   const pct = props.progress
   if (pct > 0) {
@@ -159,11 +158,14 @@ function draw(time: number): void {
       ctx.fill()
 
       // Front wave
+      const frontWaveXAt = (y: number): number =>
+        baseX + Math.sin(y * 0.25 + t * 1.25) * amp1 + Math.sin(y * 0.13 - t * 0.7) * 1.2
+
       ctx.beginPath()
       ctx.moveTo(0, 0)
       const crestPts: Array<{ x: number; y: number }> = []
       for (let y = 0; y <= h; y += 2) {
-        const x = baseX + Math.sin(y * 0.25 + t * 1.25) * amp1 + Math.sin(y * 0.13 - t * 0.7) * 1.2
+        const x = frontWaveXAt(y)
         crestPts.push({ x, y })
         ctx.lineTo(x, y)
       }
@@ -185,31 +187,37 @@ function draw(time: number): void {
       ctx.lineWidth = 0.8
       ctx.stroke()
 
+      // Soft translucent borderless gradient orbs drifting inside liquid (Plan C)
       if (!reducedMotion) {
-        if (Math.random() < 0.24) spawnBubble(baseX, h, false)
+        if (Math.random() < 0.08) spawnBubble(baseX, h, false)
         for (let i = bubbles.length - 1; i >= 0; i--) {
           const b = bubbles[i]
           b.life += 1
-          b.x += b.vx + Math.sin(b.life * 0.14 + b.phase) * 0.22
+          b.x += b.vx + Math.sin(b.life * 0.07 + b.phase) * 0.14
           b.y += b.vy
-          if (b.life >= b.maxLife || b.y < -4 || b.x > w + 4) {
+          const limitX = frontWaveXAt(Math.max(0, Math.min(h, b.y))) - b.r - 1
+          if (b.life >= b.maxLife || b.y < -b.r || b.x > limitX) {
             bubbles.splice(i, 1)
             continue
           }
           const pr = b.life / b.maxLife
-          const alpha = pr < 0.2 ? pr / 0.2 : 1 - (pr - 0.2) / 0.8
+          const alpha = pr < 0.2 ? pr / 0.2 : pr > 0.75 ? (1 - pr) / 0.25 : 1
           ctx.save()
-          ctx.globalAlpha = Math.max(0, alpha * 0.92)
+          ctx.globalAlpha = Math.max(0, alpha * 0.65)
+          const grad = ctx.createRadialGradient(
+            b.x - b.r * 0.25,
+            b.y - b.r * 0.25,
+            b.r * 0.1,
+            b.x,
+            b.y,
+            b.r
+          )
+          grad.addColorStop(0, 'rgba(255, 255, 255, 0.92)')
+          grad.addColorStop(0.65, 'rgba(255, 255, 255, 0.36)')
+          grad.addColorStop(1, 'rgba(255, 255, 255, 0)')
           ctx.beginPath()
           ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2)
-          ctx.fillStyle = bubbleCol
-          ctx.fill()
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)'
-          ctx.lineWidth = 0.6
-          ctx.stroke()
-          ctx.beginPath()
-          ctx.arc(b.x - b.r * 0.32, b.y - b.r * 0.32, Math.max(0.55, b.r * 0.28), 0, Math.PI * 2)
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)'
+          ctx.fillStyle = grad
           ctx.fill()
           ctx.restore()
         }
