@@ -74,9 +74,8 @@ export function formatShortMd(ymd: string): string {
 
 export function formatDueDisplay(dueDate: string, dueTime: string, todayYmd: string = toYmd()): string {
   if (!dueDate) return ''
-  const effectiveTime = dueTime || '24:00'
-  if (dueDate === todayYmd) return effectiveTime
-  return dueTime && dueTime !== '24:00' ? `${formatShortMd(dueDate)} ${dueTime}` : formatShortMd(dueDate)
+  if (dueDate === todayYmd) return dueTime || '24:00'
+  return formatShortMd(dueDate)
 }
 
 export function formatCompletedTime(timestamp?: number): string {
@@ -86,7 +85,7 @@ export function formatCompletedTime(timestamp?: number): string {
   if (ymd === toYmd()) {
     return getNowTime(date)
   }
-  return `${formatShortMd(ymd)} ${getNowTime(date)}`
+  return formatShortMd(ymd)
 }
 
 function sortableTime(dueTime: string): string {
