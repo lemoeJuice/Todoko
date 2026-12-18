@@ -51,7 +51,7 @@ npm run preview
 2. 打开仓库 `Settings` → `Pages`。
 3. 将 `Build and deployment` 的 `Source` 设置为 `GitHub Actions`。
 4. 推送代码或在 Actions 页面手动运行 `Deploy to GitHub Pages`。
-5. 构建完成后，Pages 页面会显示应用地址。
+5. 构建时工作流会通过 `actions/configure-pages` 自动注入 `VITE_BASE_PATH`（并兼容 `GITHUB_REPOSITORY` 回退），自动适配子路径 `/<repo>/`、根域名或自定义域名。
 
 ## 开发约定
 

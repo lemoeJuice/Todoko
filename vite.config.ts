@@ -3,6 +3,27 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { VitePWA } from 'vite-plugin-pwa'
 
+function resolveBasePath(): string {
+  const explicitBase = process.env.VITE_BASE_PATH
+  if (explicitBase !== undefined) {
+    const trimmed = explicitBase.replace(/^\/+|\/+$/g, '')
+    return trimmed ? `/${trimmed}/` : '/'
+  }
+
+  const repository = process.env.GITHUB_REPOSITORY
+  if (process.env.GITHUB_ACTIONS && repository) {
+    const [owner, repo] = repository.split('/')
+    if (owner && repo) {
+      if (repo.toLowerCase() === `${owner.toLowerCase()}.github.io`) {
+        return '/'
+      }
+      return `/${repo}/`
+    }
+  }
+
+  return '/'
+}
+
 let commitHash = ''
 try {
   commitHash = execSync('git rev-parse --short HEAD').toString().trim()
@@ -20,10 +41,8 @@ const buildTime = `${new Intl.DateTimeFormat('zh-CN', {
   hour12: false
 }).format(new Date()).replace(/\//g, '-')} (UTC+8)`
 
-const repositoryName = process.env.GITHUB_REPOSITORY?.split('/')[1]
-
 export default defineConfig({
-  base: process.env.GITHUB_ACTIONS && repositoryName ? `/${repositoryName}/` : '/',
+  base: resolveBasePath(),
   define: {
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version || '0.1.0'),
     __COMMIT_HASH__: JSON.stringify(commitHash),
