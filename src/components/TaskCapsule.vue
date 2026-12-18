@@ -64,8 +64,10 @@ watch(
   () => props.isExpanded,
   (expanded) => {
     if (!expanded) {
+      if (isEditingTitle.value) {
+        commitTitleEdit()
+      }
       ddlPickerOpen.value = false
-      isEditingTitle.value = false
     }
   }
 )
