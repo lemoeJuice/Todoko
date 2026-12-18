@@ -145,7 +145,7 @@ const barStyle = computed(() => {
 function applyMagneticSnap(rawPct: number): number {
   const clamped = Math.max(0, Math.min(100, rawPct))
   for (const stop of PROGRESS_SNAP_STOPS) {
-    if (Math.abs(clamped - stop) <= 6) {
+    if (Math.abs(clamped - stop) <= 7) {
       if (lastSnappedStop.value !== stop) {
         lastSnappedStop.value = stop
         if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
@@ -214,10 +214,18 @@ function finishPointer(event: PointerEvent): void {
     return
   }
 
-  if (isArchived.value && localProgress.value < 100) {
-    emit('restore', props.todo.id, localProgress.value)
+  const snappedFinal = Math.round(localProgress.value / 25) * 25
+  if (snappedFinal !== localProgress.value) {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(6)
+    }
+  }
+  localProgress.value = snappedFinal
+
+  if (isArchived.value && snappedFinal < 100) {
+    emit('restore', props.todo.id, snappedFinal)
   } else {
-    emit('updateProgress', props.todo.id, localProgress.value)
+    emit('updateProgress', props.todo.id, snappedFinal)
   }
 }
 
