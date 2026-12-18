@@ -357,13 +357,13 @@ async function checkForUpdates(): Promise<void> {
                 <span class="setting-icon"><UiIcon name="file-spreadsheet" :size="18" /></span>
                 <div class="setting-copy">
                   <h3 class="setting-title">导出与清理</h3>
-                  <p class="setting-desc">导出 CSV / Markdown 清单，或清空底部已归档条目</p>
+                  <p class="setting-desc">导出 CSV / Markdown 清单，或清空底部已完成区域的条目，包含已完成和已过期丢弃项。</p>
                 </div>
               </div>
               <div class="setting-actions">
                 <button type="button" class="secondary-button" @click="exportCsv">导出 CSV</button>
                 <button type="button" class="secondary-button" @click="exportMarkdown">导出 Markdown</button>
-                <button type="button" class="danger-button" @click="clearArchived">清理已完成</button>
+                <button type="button" class="danger-button" @click="clearArchived">清理</button>
               </div>
             </section>
 
@@ -459,12 +459,18 @@ async function checkForUpdates(): Promise<void> {
 .restore-btn {
   padding: 5px 10px;
   border-radius: 999px;
-  border: 1px solid #dfece7;
+  border: 1px solid var(--line);
   background: #ffffff;
-  color: #5f7d79;
+  color: #4d776d;
   font-size: 11px;
   font-weight: 700;
   flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.restore-btn:hover {
+  border-color: #b7ddd0;
+  background: #f8fcfa;
 }
 
 .preset-list {
@@ -523,12 +529,12 @@ async function checkForUpdates(): Promise<void> {
 
 .preset-delete {
   padding: 3px 9px;
-  border: 0;
+  border: 1px solid #f2d8dd;
   border-radius: 999px;
-  background: #faf2f2;
-  color: #9a6e6e;
+  background: #fdf5f6;
+  color: var(--danger);
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 750;
 }
 
 .preset-add-box {
@@ -550,11 +556,17 @@ async function checkForUpdates(): Promise<void> {
 .mode-pill {
   padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid #dfece7;
-  background: #f8fcfa;
-  color: var(--muted);
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: #4d776d;
   font-size: 11.5px;
-  font-weight: 650;
+  font-weight: 700;
+  transition: all 0.15s ease;
+}
+
+.mode-pill:hover {
+  border-color: #b7ddd0;
+  background: #f8fcfa;
 }
 
 .mode-pill.active {
@@ -623,15 +635,21 @@ async function checkForUpdates(): Promise<void> {
   gap: 7px;
   padding: 7px 12px;
   border-radius: 12px;
-  border: 1px solid #dfece7;
+  border: 1px solid var(--line);
   background: #ffffff;
-  color: var(--ink);
+  color: #4d776d;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 750;
+  transition: all 0.15s ease;
+}
+
+.theme-chip:hover {
+  border-color: #b7ddd0;
+  background: #f8fcfa;
 }
 
 .theme-chip.active {
-  background: #ebf6f1;
+  background: #e2f2ec;
   border-color: #a7d3c4;
   color: #2f6b5e;
 }

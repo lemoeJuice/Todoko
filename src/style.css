@@ -389,18 +389,18 @@ textarea:focus-visible {
 .primary-button {
   min-height: 36px;
   padding: 0 14px;
-  border: 1px solid #b9ddd0;
+  border: 1px solid #a7d3c4;
   border-radius: 11px;
-  background: #d9eee6;
-  color: #2c695b;
+  background: #e2f2ec;
+  color: #2f6b5e;
   font-size: 12px;
   font-weight: 800;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .primary-button:hover {
-  background: #cae6dc;
-  border-color: #a4d2c2;
+  background: #d6ece4;
+  border-color: #96c8b7;
 }
 
 .secondary-button {
