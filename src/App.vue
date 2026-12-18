@@ -17,12 +17,13 @@ import {
 } from './utils/date'
 import { captureFlipPositions, playFlipAnimation } from './utils/flip'
 
+const ADD_CARD_KEY = '__add__'
+
 const todoStore = useTodoStore()
 const settingsStore = useSettingsStore()
 
 const mainColumnRef = ref<HTMLElement | null>(null)
-const addCapsuleRef = ref<InstanceType<typeof AddTaskCapsule> | null>(null)
-const expandedId = ref<string | null>(null)
+const expandedKey = ref<string | null>(null)
 const settingsOpen = ref(false)
 const nowTick = ref(Date.now())
 
@@ -35,6 +36,20 @@ function refreshClock(): void {
 function handleVisibilityChange(): void {
   if (document.visibilityState === 'visible') {
     refreshClock()
+  }
+}
+
+function handleDocumentPointerDown(event: PointerEvent): void {
+  if (expandedKey.value === null || settingsOpen.value) return
+  const target = event.target as HTMLElement | null
+  if (!target) return
+  if (target.closest('.task-card.is-expanded') || target.closest('.modal-backdrop')) return
+  expandedKey.value = null
+}
+
+function handleDocumentKeyDown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && expandedKey.value !== null && !settingsOpen.value) {
+    expandedKey.value = null
   }
 }
 
@@ -53,11 +68,15 @@ onMounted(() => {
   void todoStore.load()
   tickTimer = window.setInterval(refreshClock, 30_000)
   document.addEventListener('visibilitychange', handleVisibilityChange)
+  document.addEventListener('pointerdown', handleDocumentPointerDown)
+  document.addEventListener('keydown', handleDocumentKeyDown)
 })
 
 onBeforeUnmount(() => {
   if (tickTimer) window.clearInterval(tickTimer)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
+  document.removeEventListener('pointerdown', handleDocumentPointerDown)
+  document.removeEventListener('keydown', handleDocumentKeyDown)
 })
 
 const grouped = computed(() => {
@@ -94,24 +113,23 @@ async function withFlip(movedId: string | null, action: () => Promise<void> | vo
 }
 
 function handleExpand(id: string): void {
-  addCapsuleRef.value?.closeForm()
-  expandedId.value = id
+  expandedKey.value = id
 }
 
 function handleAddOpen(): void {
-  expandedId.value = null
+  expandedKey.value = ADD_CARD_KEY
+}
+
+function handleAddClose(): void {
+  if (expandedKey.value === ADD_CARD_KEY) {
+    expandedKey.value = null
+  }
 }
 
 async function handleCreateTodo(input: NewTodoInput): Promise<void> {
-  let createdId: string | null = null
   await withFlip(null, async () => {
-    const created = await todoStore.addTodo(input)
-    createdId = created.id
+    await todoStore.addTodo(input)
   })
-  if (createdId) {
-    // Brief highlight glide if needed on next frame
-    await nextTick()
-  }
 }
 
 async function handleProgressChange(id: string, progress: number): Promise<void> {
@@ -133,28 +151,28 @@ async function handleUpdateFields(
 }
 
 async function handleComplete(id: string): Promise<void> {
-  if (expandedId.value === id) expandedId.value = null
+  if (expandedKey.value === id) expandedKey.value = null
   await withFlip(id, async () => {
     await todoStore.completeTodo(id)
   })
 }
 
 async function handleDiscard(id: string): Promise<void> {
-  if (expandedId.value === id) expandedId.value = null
+  if (expandedKey.value === id) expandedKey.value = null
   await withFlip(id, async () => {
     await todoStore.discardOverdueTodo(id)
   })
 }
 
 async function handleRestore(id: string, nextProgress: number): Promise<void> {
-  if (expandedId.value === id) expandedId.value = null
+  if (expandedKey.value === id) expandedKey.value = null
   await withFlip(id, async () => {
     await todoStore.restoreTodo(id, nextProgress)
   })
 }
 
 async function handleDelete(id: string): Promise<void> {
-  if (expandedId.value === id) expandedId.value = null
+  if (expandedKey.value === id) expandedKey.value = null
   await withFlip(null, async () => {
     await todoStore.deleteTodo(id)
   })
@@ -191,10 +209,10 @@ async function handleDelete(id: string): Promise<void> {
               v-for="item in grouped.overdue"
               :key="item.id"
               :todo="item"
-              :is-expanded="expandedId === item.id"
+              :is-expanded="expandedKey === item.id"
               :now-tick="nowTick"
               @expand="handleExpand"
-              @collapse="expandedId = null"
+              @collapse="expandedKey = null"
               @update-progress="handleProgressChange"
               @update-fields="handleUpdateFields"
               @complete="handleComplete"
@@ -213,18 +231,19 @@ async function handleDelete(id: string): Promise<void> {
           </div>
           <div class="capsule-list">
             <AddTaskCapsule
-              ref="addCapsuleRef"
+              :is-open="expandedKey === ADD_CARD_KEY"
               @open="handleAddOpen"
+              @close="handleAddClose"
               @submit="handleCreateTodo"
             />
             <TaskCapsule
               v-for="item in grouped.today"
               :key="item.id"
               :todo="item"
-              :is-expanded="expandedId === item.id"
+              :is-expanded="expandedKey === item.id"
               :now-tick="nowTick"
               @expand="handleExpand"
-              @collapse="expandedId = null"
+              @collapse="expandedKey = null"
               @update-progress="handleProgressChange"
               @update-fields="handleUpdateFields"
               @complete="handleComplete"
@@ -246,10 +265,10 @@ async function handleDelete(id: string): Promise<void> {
               v-for="item in grouped.upcoming"
               :key="item.id"
               :todo="item"
-              :is-expanded="expandedId === item.id"
+              :is-expanded="expandedKey === item.id"
               :now-tick="nowTick"
               @expand="handleExpand"
-              @collapse="expandedId = null"
+              @collapse="expandedKey = null"
               @update-progress="handleProgressChange"
               @update-fields="handleUpdateFields"
               @complete="handleComplete"
@@ -271,10 +290,10 @@ async function handleDelete(id: string): Promise<void> {
               v-for="item in grouped.nodue"
               :key="item.id"
               :todo="item"
-              :is-expanded="expandedId === item.id"
+              :is-expanded="expandedKey === item.id"
               :now-tick="nowTick"
               @expand="handleExpand"
-              @collapse="expandedId = null"
+              @collapse="expandedKey = null"
               @update-progress="handleProgressChange"
               @update-fields="handleUpdateFields"
               @complete="handleComplete"
@@ -296,10 +315,10 @@ async function handleDelete(id: string): Promise<void> {
               v-for="item in grouped.done"
               :key="item.id"
               :todo="item"
-              :is-expanded="expandedId === item.id"
+              :is-expanded="expandedKey === item.id"
               :now-tick="nowTick"
               @expand="handleExpand"
-              @collapse="expandedId = null"
+              @collapse="expandedKey = null"
               @update-progress="handleProgressChange"
               @update-fields="handleUpdateFields"
               @complete="handleComplete"

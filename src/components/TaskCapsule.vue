@@ -28,7 +28,6 @@ const emit = defineEmits<{
 const barRef = ref<HTMLElement | null>(null)
 const sodaRef = ref<InstanceType<typeof SodaCanvas> | null>(null)
 const titleInputRef = ref<HTMLInputElement | null>(null)
-const editTimeInputRef = ref<HTMLInputElement | null>(null)
 
 const isEditingTitle = ref(false)
 const draftTitle = ref(props.todo.title)
@@ -251,21 +250,9 @@ function handleDateSelect(nextDate: string): void {
   emit('updateFields', props.todo.id, { dueDate: nextDate, dueTime: nextTime }, true)
 }
 
-function openEditTimePicker(): void {
-  const el = editTimeInputRef.value
-  if (el && typeof el.showPicker === 'function') {
-    try {
-      el.showPicker()
-    } catch {
-      // Fallback handled by native overlay click
-    }
-  }
-}
-
-function handleTimeChange(event: Event): void {
-  const input = event.target as HTMLInputElement
+function handleTimeSelect(nextTime: string): void {
   const nextDate = props.todo.dueDate || todayYmd.value
-  emit('updateFields', props.todo.id, { dueDate: nextDate, dueTime: input.value }, true)
+  emit('updateFields', props.todo.id, { dueDate: nextDate, dueTime: nextTime }, true)
 }
 
 function handleNoteInput(): void {
@@ -330,7 +317,12 @@ function confirmDelete(): void {
           <div class="sub-drawer" :class="{ 'is-open': isExpanded && ddlPickerOpen }">
             <div class="drawer-inner">
               <div class="ddl-picker-wrap">
-                <DeadlineBar :due-date="todo.dueDate" @select="handleDateSelect" />
+                <DeadlineBar
+                  :due-date="todo.dueDate"
+                  :due-time="todo.dueTime"
+                  @select-date="handleDateSelect"
+                  @select-time="handleTimeSelect"
+                />
               </div>
             </div>
           </div>
@@ -446,37 +438,19 @@ function confirmDelete(): void {
         </div>
       </div>
 
-      <!-- Expanded Row 3 (Time left + Note right) + Row 4 (4 Priority Buttons + Delete) -->
+      <!-- Expanded Row 3 (Note) + Row 4 (4 Priority Buttons + Delete) -->
       <div class="expand-drawer">
         <div class="drawer-inner">
           <div class="expanded-bottom">
-            <div class="note-time-row">
-              <label
-                class="time-box"
-                :class="{ dimmed: !todo.dueDate }"
-                @pointerdown.stop
-                @click.stop="openEditTimePicker"
-              >
-                <span>{{ todo.dueTime || '24:00' }}</span>
-                <input
-                  ref="editTimeInputRef"
-                  type="time"
-                  aria-label="截止时间"
-                  class="native-overlay-input"
-                  :value="todo.dueTime"
-                  @change="handleTimeChange"
-                />
-              </label>
-              <input
-                v-model="draftNote"
-                type="text"
-                maxlength="120"
-                placeholder="备注"
-                aria-label="任务备注"
-                class="note-box"
-                @input="handleNoteInput"
-              />
-            </div>
+            <input
+              v-model="draftNote"
+              type="text"
+              maxlength="120"
+              placeholder="备注"
+              aria-label="任务备注"
+              class="note-box"
+              @input="handleNoteInput"
+            />
 
             <div class="priority-delete-row">
               <div class="priority-grid">
@@ -758,36 +732,8 @@ function confirmDelete(): void {
   gap: 10px;
 }
 
-.note-time-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.time-box {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 36px;
-  padding: 0 11px;
-  border-radius: 12px;
-  border: 1px solid #dfece7;
-  background: #fafdfc;
-  color: #5e7f78;
-  font-size: 12px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  flex-shrink: 0;
-  cursor: pointer;
-}
-
-.time-box.dimmed {
-  opacity: 0.55;
-}
-
 .note-box {
-  flex: 1;
+  width: 100%;
   min-width: 0;
   height: 36px;
   padding: 0 12px;

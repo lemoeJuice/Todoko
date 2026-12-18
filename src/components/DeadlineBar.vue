@@ -6,14 +6,18 @@ import type { DeadlinePreset } from '../types'
 
 const props = defineProps<{
   dueDate: string
+  dueTime: string
 }>()
 
 const emit = defineEmits<{
-  select: [dueDate: string]
+  selectDate: [dueDate: string]
+  selectTime: [dueTime: string]
 }>()
 
 const settingsStore = useSettingsStore()
+const trackRef = ref<HTMLElement | null>(null)
 const manualInput = ref<HTMLInputElement | null>(null)
+const timeInput = ref<HTMLInputElement | null>(null)
 const plusDays = ref<number | null>(null)
 
 function inferActiveId(): string {
@@ -48,7 +52,7 @@ watch(
 
 function selectPreset(preset: DeadlinePreset): void {
   activeId.value = preset.id
-  emit('select', resolvePresetDate(preset, toYmd()))
+  emit('selectDate', resolvePresetDate(preset, toYmd()))
 }
 
 function handlePlusChange(event: Event): void {
@@ -57,7 +61,7 @@ function handlePlusChange(event: Event): void {
   if (!days || days < 1 || days > 180) return
   plusDays.value = days
   activeId.value = 'plus-n'
-  emit('select', addDays(toYmd(), days))
+  emit('selectDate', addDays(toYmd(), days))
 }
 
 function openManualPicker(): void {
@@ -75,19 +79,45 @@ function handleManualChange(event: Event): void {
   const input = event.target as HTMLInputElement
   if (!input.value) return
   activeId.value = 'manual'
-  emit('select', input.value)
+  emit('selectDate', input.value)
 }
 
 function selectNoDue(): void {
   activeId.value = 'nodue'
-  emit('select', '')
+  emit('selectDate', '')
+}
+
+function openTimePicker(): void {
+  const el = timeInput.value
+  if (el && typeof el.showPicker === 'function') {
+    try {
+      el.showPicker()
+    } catch {
+      // Fallback handled by native overlay click
+    }
+  }
+}
+
+function handleTimeChange(event: Event): void {
+  const input = event.target as HTMLInputElement
+  emit('selectTime', input.value)
+}
+
+function handleWheel(event: WheelEvent): void {
+  const el = trackRef.value
+  if (!el || el.scrollWidth <= el.clientWidth) return
+  if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && event.deltaY !== 0) {
+    el.scrollLeft += event.deltaY
+    event.preventDefault()
+  }
 }
 </script>
 
 <template>
   <div class="deadline-bar" @pointerdown.stop>
     <span class="deadline-label">期限</span>
-    <div class="deadline-track no-scrollbar">
+
+    <div ref="trackRef" class="deadline-track" @wheel="handleWheel">
       <div class="deadline-pills">
         <button
           v-for="preset in settingsStore.deadlinePresets"
@@ -149,6 +179,25 @@ function selectNoDue(): void {
         </button>
       </div>
     </div>
+
+    <span class="deadline-divider" aria-hidden="true" />
+
+    <label
+      class="time-pill"
+      :class="{ dimmed: !dueDate }"
+      @pointerdown.stop
+      @click.stop="openTimePicker"
+    >
+      <span>{{ dueTime || '24:00' }}</span>
+      <input
+        ref="timeInput"
+        type="time"
+        aria-label="截止时间"
+        class="native-overlay-input"
+        :value="dueTime"
+        @change="handleTimeChange"
+      />
+    </label>
   </div>
 </template>
 
@@ -171,8 +220,17 @@ function selectNoDue(): void {
   flex: 1 1 0%;
   min-width: 0;
   overflow-x: auto;
+  overflow-y: hidden;
   display: flex;
   align-items: center;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.deadline-track::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .deadline-pills {
@@ -205,5 +263,35 @@ function selectNoDue(): void {
   background: #dff2eb;
   border-color: #8ac5b3;
   color: #25695a;
+}
+
+.deadline-divider {
+  width: 1px;
+  height: 16px;
+  background: #dfece7;
+  flex-shrink: 0;
+}
+
+.time-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid #dfece7;
+  background: #f6faf8;
+  color: #5e7f78;
+  font-size: 11.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.time-pill.dimmed {
+  opacity: 0.55;
 }
 </style>

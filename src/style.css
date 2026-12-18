@@ -389,17 +389,18 @@ textarea:focus-visible {
 .primary-button {
   min-height: 36px;
   padding: 0 14px;
-  border: 0;
+  border: 1px solid #b9ddd0;
   border-radius: 11px;
-  background: var(--mint);
-  color: #ffffff;
+  background: #d9eee6;
+  color: #2c695b;
   font-size: 12px;
   font-weight: 800;
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .primary-button:hover {
-  background: var(--mint-deep);
+  background: #cae6dc;
+  border-color: #a4d2c2;
 }
 
 .secondary-button {
@@ -408,7 +409,7 @@ textarea:focus-visible {
   border: 1px solid var(--line);
   border-radius: 11px;
   background: #ffffff;
-  color: var(--mint-deep);
+  color: #4d776d;
   font-size: 12px;
   font-weight: 800;
   transition: all 0.15s ease;

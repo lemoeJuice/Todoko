@@ -361,8 +361,8 @@ async function checkForUpdates(): Promise<void> {
   width: 36px;
   height: 36px;
   border-radius: 11px;
-  background: #e3f2ec;
-  color: #25695a;
+  background: #ebf5f1;
+  color: #4d7d72;
   flex-shrink: 0;
 }
 
@@ -439,8 +439,8 @@ async function checkForUpdates(): Promise<void> {
 .preset-badge {
   padding: 2px 7px;
   border-radius: 999px;
-  background: #e6f4ee;
-  color: #2f7a69;
+  background: #edf6f2;
+  color: #4a7a6f;
   font-size: 10.5px;
   font-weight: 650;
 }
@@ -487,9 +487,9 @@ async function checkForUpdates(): Promise<void> {
 }
 
 .mode-pill.active {
-  background: #dff2eb;
-  border-color: #8ac5b3;
-  color: #25695a;
+  background: #e2f2ec;
+  border-color: #a7d3c4;
+  color: #2f6b5e;
 }
 
 .preset-add-inputs {
@@ -548,9 +548,9 @@ async function checkForUpdates(): Promise<void> {
 }
 
 .theme-chip.active {
-  background: #e6f4ee;
-  border-color: #8ac5b3;
-  color: #25695a;
+  background: #ebf6f1;
+  border-color: #a7d3c4;
+  color: #2f6b5e;
 }
 
 .theme-dot {
@@ -577,8 +577,8 @@ async function checkForUpdates(): Promise<void> {
 .commit-badge {
   padding: 1px 6px;
   border-radius: 6px;
-  background: #e3f2ec;
-  color: #25695a;
+  background: #ebf5f1;
+  color: #4a7a6f;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 11px;
   font-weight: 700;
