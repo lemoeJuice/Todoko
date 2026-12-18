@@ -1,5 +1,5 @@
 import { PRIORITY_ORDER } from '../constants/priorities'
-import type { DeadlinePreset, TodoBucket, TodoItem } from '../types'
+import type { DeadlinePreset, PeriodUnit, TodoBucket, TodoItem } from '../types'
 
 export function toYmd(date: Date = new Date()): string {
   const year = date.getFullYear()
@@ -33,8 +33,31 @@ export function getNowTime(date: Date = new Date()): string {
   return `${hours}:${minutes}`
 }
 
+export function diffDays(fromYmd: string, toYmdStr: string): number {
+  const from = new Date(`${fromYmd}T12:00:00`)
+  const to = new Date(`${toYmdStr}T12:00:00`)
+  return Math.round((to.getTime() - from.getTime()) / 86_400_000)
+}
+
+export function resolvePeriodEndDate(
+  unit: PeriodUnit,
+  count: number,
+  baseYmd: string = toYmd()
+): string {
+  const safeCount = Math.max(1, Math.round(count))
+  if (unit === 'week') {
+    return addDays(getThisWeekSunday(baseYmd), 7 * (safeCount - 1))
+  }
+  const date = new Date(`${baseYmd}T12:00:00`)
+  const lastDay = new Date(date.getFullYear(), date.getMonth() + safeCount, 0, 12, 0, 0)
+  return toYmd(lastDay)
+}
+
 export function resolvePresetDate(preset: DeadlinePreset, baseYmd: string = toYmd()): string {
-  if (preset.type === 'thisWeek') return getThisWeekSunday(baseYmd)
+  if (preset.type === 'periodEnd') {
+    return resolvePeriodEndDate(preset.periodUnit ?? 'week', preset.periodCount ?? 1, baseYmd)
+  }
+  if ((preset.type as string) === 'thisWeek') return getThisWeekSunday(baseYmd)
   if (preset.type === 'fixedDate') return preset.date || baseYmd
   return addDays(baseYmd, preset.days ?? 0)
 }

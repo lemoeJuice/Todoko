@@ -6,7 +6,9 @@ export type TodoBucket = 'overdue' | 'today' | 'upcoming' | 'nodue' | 'done'
 
 export type AppTheme = 'mint' | 'blue'
 
-export type DeadlinePresetType = 'duration' | 'thisWeek' | 'fixedDate'
+export type PeriodUnit = 'week' | 'month'
+
+export type DeadlinePresetType = 'duration' | 'periodEnd' | 'fixedDate'
 
 export interface DeadlinePreset {
   id: string
@@ -14,6 +16,8 @@ export interface DeadlinePreset {
   type: DeadlinePresetType
   days?: number
   date?: string
+  periodUnit?: PeriodUnit
+  periodCount?: number
 }
 
 export interface TodoItem {

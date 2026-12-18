@@ -1,6 +1,6 @@
 import { getPriorityPalette, isTodoPriority } from '../constants/priorities'
 import type { AppTheme, BackupPayload, DeadlinePreset, TodoItem, TodoStatus } from '../types'
-import { formatCompletedTime, formatDueDisplay } from './date'
+import { formatCompletedTime, formatDueDisplay, resolvePeriodEndDate, diffDays, toYmd } from './date'
 
 function isValidStatus(value: unknown): value is TodoStatus {
   return value === 'active' || value === 'done' || value === 'discarded'
@@ -10,18 +10,43 @@ function isValidTheme(value: unknown): value is AppTheme {
   return value === 'mint' || value === 'blue'
 }
 
-function isValidPreset(item: unknown): item is DeadlinePreset {
-  if (!item || typeof item !== 'object') return false
-  const candidate = item as Partial<DeadlinePreset>
-  if (typeof candidate.id !== 'string' || typeof candidate.label !== 'string' || !candidate.label.trim()) return false
-  if (candidate.type === 'thisWeek') return true
+function normalizePreset(item: unknown): DeadlinePreset | null {
+  if (!item || typeof item !== 'object') return null
+  const candidate = item as Omit<Partial<DeadlinePreset>, 'type'> & { type?: string }
+  if (typeof candidate.id !== 'string' || typeof candidate.label !== 'string' || !candidate.label.trim()) return null
+  if (candidate.type === 'thisWeek') {
+    return { id: candidate.id, label: candidate.label, type: 'periodEnd', periodUnit: 'week', periodCount: 1 }
+  }
+  if (candidate.type === 'periodEnd') {
+    const unit = candidate.periodUnit
+    const count = candidate.periodCount
+    if ((unit !== 'week' && unit !== 'month') || typeof count !== 'number' || !Number.isInteger(count) || count < 1) {
+      return null
+    }
+    const todayYmd = toYmd()
+    const target = resolvePeriodEndDate(unit, count, todayYmd)
+    if (diffDays(todayYmd, target) >= 180) return null
+    return {
+      id: candidate.id,
+      label: candidate.label.trim(),
+      type: 'periodEnd',
+      periodUnit: unit,
+      periodCount: count
+    }
+  }
   if (candidate.type === 'duration') {
-    return typeof candidate.days === 'number' && Number.isInteger(candidate.days) && candidate.days >= 0 && candidate.days <= 180
+    if (typeof candidate.days === 'number' && Number.isInteger(candidate.days) && candidate.days >= 0 && candidate.days <= 180) {
+      return { id: candidate.id, label: candidate.label.trim(), type: 'duration', days: candidate.days }
+    }
+    return null
   }
   if (candidate.type === 'fixedDate') {
-    return typeof candidate.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(candidate.date)
+    if (typeof candidate.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(candidate.date)) {
+      return { id: candidate.id, label: candidate.label.trim(), type: 'fixedDate', date: candidate.date }
+    }
+    return null
   }
-  return false
+  return null
 }
 
 function normalizeTodo(item: unknown): TodoItem {
@@ -104,7 +129,7 @@ export function parseBackup(rawText: string): BackupPayload {
   })
 
   const deadlinePresets = Array.isArray(data.deadlinePresets)
-    ? data.deadlinePresets.filter(isValidPreset)
+    ? data.deadlinePresets.map(normalizePreset).filter((p): p is DeadlinePreset => p !== null)
     : undefined
 
   return {

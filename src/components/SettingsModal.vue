@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { checkForUpdates as fetchLatestApp } from '../pwa'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useTodoStore } from '../stores/todoStore'
 import { createBackup, createCsv, createMarkdown, parseBackup } from '../utils/backup'
-import { formatShortMd, getEndOfMonth, toYmd } from '../utils/date'
-import type { DeadlinePreset } from '../types'
+import { diffDays, formatShortMd, getEndOfMonth, resolvePeriodEndDate, toYmd } from '../utils/date'
+import type { DeadlinePreset, PeriodUnit } from '../types'
 import UiIcon from './UiIcon.vue'
 
 defineProps<{
@@ -20,10 +20,13 @@ const settingsStore = useSettingsStore()
 const todoStore = useTodoStore()
 
 const fileInput = ref<HTMLInputElement | null>(null)
-const customMode = ref<'duration' | 'fixedDate'>('duration')
+const customMode = ref<'duration' | 'periodEnd' | 'fixedDate'>('duration')
 const customAlias = ref('')
 const customDays = ref(3)
+const customPeriodUnit = ref<PeriodUnit>('week')
+const customPeriodCount = ref(1)
 const customDate = ref(getEndOfMonth(toYmd()))
+const presetError = ref('')
 const statusMessage = ref('')
 const isError = ref(false)
 const isCheckingUpdate = ref(false)
@@ -32,9 +35,28 @@ const appVersion = __APP_VERSION__
 const commitHash = __COMMIT_HASH__
 const buildTime = __BUILD_TIME__
 
+const periodEndDiffDays = computed(() => {
+  const todayYmd = toYmd()
+  const count = Math.max(1, Math.round(Number(customPeriodCount.value) || 1))
+  const target = resolvePeriodEndDate(customPeriodUnit.value, count, todayYmd)
+  return diffDays(todayYmd, target)
+})
+
+const periodEndTooFar = computed(
+  () => customMode.value === 'periodEnd' && periodEndDiffDays.value >= 180
+)
+
 function presetBadge(preset: DeadlinePreset): { text: string; passed: boolean } {
   const todayYmd = toYmd()
-  if (preset.type === 'thisWeek') return { text: '本周日', passed: false }
+  if (preset.type === 'periodEnd') {
+    const unit = preset.periodUnit ?? 'week'
+    const count = preset.periodCount ?? 1
+    if (unit === 'week') {
+      return { text: count === 1 ? '本周日' : `第${count}周末`, passed: false }
+    }
+    return { text: count === 1 ? '本月底' : `第${count}月底`, passed: false }
+  }
+  if ((preset.type as string) === 'thisWeek') return { text: '本周日', passed: false }
   if (preset.type === 'duration') {
     const d = preset.days ?? 0
     return { text: d === 0 ? '当天' : `+${d}天`, passed: false }
@@ -44,11 +66,29 @@ function presetBadge(preset: DeadlinePreset): { text: string; passed: boolean } 
 }
 
 function addCustomPreset(): void {
+  presetError.value = ''
   const alias = customAlias.value.trim()
-  if (!alias) return
+  if (!alias) {
+    presetError.value = '请输入显示名称'
+    return
+  }
   if (customMode.value === 'duration') {
     const days = Math.max(1, Math.min(180, Math.round(Number(customDays.value) || 1)))
     settingsStore.addPreset({ label: alias, type: 'duration', days })
+  } else if (customMode.value === 'periodEnd') {
+    const count = Math.max(1, Math.round(Number(customPeriodCount.value) || 1))
+    const todayYmd = toYmd()
+    const target = resolvePeriodEndDate(customPeriodUnit.value, count, todayYmd)
+    if (diffDays(todayYmd, target) >= 180) {
+      presetError.value = '周期末尾距今需小于 180 天'
+      return
+    }
+    settingsStore.addPreset({
+      label: alias,
+      type: 'periodEnd',
+      periodUnit: customPeriodUnit.value,
+      periodCount: count
+    })
   } else {
     if (!customDate.value) return
     settingsStore.addPreset({ label: alias, type: 'fixedDate', date: customDate.value })
@@ -154,7 +194,7 @@ async function checkForUpdates(): Promise<void> {
                 <span class="setting-icon"><UiIcon name="calendar" :size="18" /></span>
                 <div class="setting-copy">
                   <h3 class="setting-title">期限快捷栏</h3>
-                  <p class="setting-desc">可删除、添加固定时长或固定日期别名，或恢复默认</p>
+                  <p class="setting-desc">可删除、添加固定时长、周期末尾或固定日期，或恢复默认</p>
                 </div>
                 <button type="button" class="restore-btn" @click="settingsStore.restoreDefaultPresets">恢复默认</button>
               </div>
@@ -189,15 +229,23 @@ async function checkForUpdates(): Promise<void> {
                     type="button"
                     class="mode-pill"
                     :class="{ active: customMode === 'duration' }"
-                    @click="customMode = 'duration'"
+                    @click="customMode = 'duration'; presetError = ''"
                   >
                     固定时长
                   </button>
                   <button
                     type="button"
                     class="mode-pill"
+                    :class="{ active: customMode === 'periodEnd' }"
+                    @click="customMode = 'periodEnd'; presetError = ''"
+                  >
+                    周期末尾
+                  </button>
+                  <button
+                    type="button"
+                    class="mode-pill"
                     :class="{ active: customMode === 'fixedDate' }"
-                    @click="customMode = 'fixedDate'"
+                    @click="customMode = 'fixedDate'; presetError = ''"
                   >
                     固定日期
                   </button>
@@ -207,7 +255,7 @@ async function checkForUpdates(): Promise<void> {
                     v-model="customAlias"
                     type="text"
                     maxlength="10"
-                    placeholder="别名（如：3天内 / 月底）"
+                    placeholder="显示名称"
                     class="setting-input"
                   />
                   <div v-if="customMode === 'duration'" class="days-input-wrap">
@@ -220,6 +268,19 @@ async function checkForUpdates(): Promise<void> {
                     />
                     <span class="days-unit">天</span>
                   </div>
+                  <div v-else-if="customMode === 'periodEnd'" class="days-input-wrap">
+                    <input
+                      v-model.number="customPeriodCount"
+                      type="number"
+                      min="1"
+                      max="30"
+                      class="setting-input"
+                    />
+                    <select v-model="customPeriodUnit" class="setting-input period-unit-select" aria-label="周期单位">
+                      <option value="week">周</option>
+                      <option value="month">月</option>
+                    </select>
+                  </div>
                   <input
                     v-else
                     v-model="customDate"
@@ -227,8 +288,18 @@ async function checkForUpdates(): Promise<void> {
                     class="setting-input"
                   />
                 </div>
+                <p v-if="presetError || periodEndTooFar" class="preset-error">
+                  {{ presetError || '周期末尾距今需小于 180 天' }}
+                </p>
                 <div class="preset-add-actions">
-                  <button type="button" class="primary-button" @click="addCustomPreset">添加到快捷栏</button>
+                  <button
+                    type="button"
+                    class="primary-button"
+                    :disabled="periodEndTooFar"
+                    @click="addCustomPreset"
+                  >
+                    添加到快捷栏
+                  </button>
                 </div>
               </div>
             </section>
@@ -520,6 +591,18 @@ async function checkForUpdates(): Promise<void> {
   font-size: 12px;
   color: var(--muted);
   flex-shrink: 0;
+}
+
+.period-unit-select {
+  width: 64px;
+  flex-shrink: 0;
+}
+
+.preset-error {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--danger);
 }
 
 .preset-add-actions {

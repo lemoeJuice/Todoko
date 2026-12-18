@@ -6,12 +6,24 @@ import type { AppTheme, DeadlinePreset } from '../types'
 const PRESETS_STORAGE_KEY = 'todoko-deadline-presets'
 const THEME_STORAGE_KEY = 'todoko-theme'
 
+function normalizeLoadedPreset(raw: unknown): DeadlinePreset | null {
+  if (!raw || typeof raw !== 'object') return null
+  const p = raw as Omit<Partial<DeadlinePreset>, 'type'> & { type?: string }
+  if (typeof p.id !== 'string' || typeof p.label !== 'string') return null
+  if (p.type === 'thisWeek') {
+    return { id: p.id, label: p.label, type: 'periodEnd', periodUnit: 'week', periodCount: 1 }
+  }
+  return p as DeadlinePreset
+}
+
 function loadPresets(): DeadlinePreset[] {
   try {
     const raw = globalThis.localStorage?.getItem(PRESETS_STORAGE_KEY)
     if (!raw) return DEFAULT_DEADLINE_PRESETS.map((p) => ({ ...p }))
     const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed)) return parsed
+    if (Array.isArray(parsed)) {
+      return parsed.map(normalizeLoadedPreset).filter((p): p is DeadlinePreset => p !== null)
+    }
   } catch {
     // Ignore storage read failure
   }
