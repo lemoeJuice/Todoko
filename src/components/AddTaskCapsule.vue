@@ -114,6 +114,7 @@ function submitWithPriority(priority: TodoPriority): void {
             />
 
             <DeadlineBar
+              v-if="isOpen"
               :due-date="dueDate"
               :due-time="dueTime"
               @select-date="handleDateSelect"

@@ -128,7 +128,7 @@ const cardStyle = computed(() => {
 const barStyle = computed(() => {
   if (props.isExpanded) {
     return {
-      height: '34px',
+      height: '40px',
       backgroundColor: palette.value.barBg ?? palette.value.bg,
       borderWidth: '1px',
       borderStyle: 'solid',
@@ -328,6 +328,7 @@ function confirmDelete(): void {
             <div class="drawer-inner">
               <div class="ddl-picker-wrap">
                 <DeadlineBar
+                  v-if="isExpanded"
                   :due-date="todo.dueDate"
                   :due-time="todo.dueTime"
                   @select-date="handleDateSelect"
@@ -586,9 +587,8 @@ function confirmDelete(): void {
   -webkit-user-select: none;
   cursor: ew-resize;
   transition:
-    height 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.34s ease,
-    background-color 0.34s ease;
+    border-color 0.28s ease,
+    background-color 0.28s ease;
 }
 
 .bar-content {

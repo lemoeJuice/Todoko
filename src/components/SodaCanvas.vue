@@ -28,9 +28,48 @@ const bubbles: Bubble[] = []
 let slosh = 0
 let lastDragX: number | null = null
 let rafId: number | null = null
+let resizeObserver: ResizeObserver | null = null
+let resizeTimer: number | undefined
+let cachedWidth = 0
+let cachedHeight = 0
+let cachedDpr = 1
+let cachedCtx: CanvasRenderingContext2D | null = null
 
 const reducedMotion = typeof window !== 'undefined'
   && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function syncCanvasSize(immediate = false): void {
+  const canvas = canvasRef.value
+  const parent = canvas?.parentElement
+  if (!canvas || !parent) return
+
+  const apply = () => {
+    const w = parent.clientWidth
+    const h = parent.clientHeight
+    if (w <= 0 || h <= 0) return
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const targetW = Math.round(w * dpr)
+    const targetH = Math.round(h * dpr)
+    cachedWidth = w
+    cachedHeight = h
+    cachedDpr = dpr
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW
+      canvas.height = targetH
+      cachedCtx = canvas.getContext('2d')
+    }
+    draw(performance.now())
+  }
+
+  if (immediate) {
+    if (resizeTimer) window.clearTimeout(resizeTimer)
+    apply()
+    return
+  }
+
+  if (resizeTimer) window.clearTimeout(resizeTimer)
+  resizeTimer = window.setTimeout(apply, 90)
+}
 
 function spawnBubble(crestX: number, height: number, burst = false): void {
   if (bubbles.length > 26) return
@@ -48,16 +87,13 @@ function spawnBubble(crestX: number, height: number, burst = false): void {
 }
 
 function notifyDrag(clientX: number): void {
-  const canvas = canvasRef.value
-  if (!canvas || !canvas.parentElement) return
   if (lastDragX !== null) {
     const dx = clientX - lastDragX
     slosh = Math.max(-14, Math.min(14, dx * 1.4))
-    if (Math.abs(dx) > 1.5 && props.progress > 0 && props.progress < 100 && !reducedMotion) {
-      const rect = canvas.parentElement.getBoundingClientRect()
-      const crestX = (rect.width * props.progress) / 100
-      spawnBubble(crestX, rect.height, true)
-      if (Math.random() < 0.6) spawnBubble(crestX, rect.height, true)
+    if (Math.abs(dx) > 1.5 && props.progress > 0 && props.progress < 100 && !reducedMotion && cachedWidth > 0) {
+      const crestX = (cachedWidth * props.progress) / 100
+      spawnBubble(crestX, cachedHeight, true)
+      if (Math.random() < 0.6) spawnBubble(crestX, cachedHeight, true)
     }
   }
   lastDragX = clientX
@@ -71,27 +107,16 @@ defineExpose({ notifyDrag, resetDrag })
 
 function draw(time: number): void {
   const canvas = canvasRef.value
-  const parent = canvas?.parentElement
-  if (!canvas || !parent) return
+  if (!canvas || cachedWidth <= 0 || cachedHeight <= 0) return
 
-  const rect = parent.getBoundingClientRect()
-  if (rect.width === 0 || rect.height === 0) return
-
-  const dpr = window.devicePixelRatio || 1
-  const targetW = Math.round(rect.width * dpr)
-  const targetH = Math.round(rect.height * dpr)
-  if (canvas.width !== targetW || canvas.height !== targetH) {
-    canvas.width = targetW
-    canvas.height = targetH
-  }
-
-  const ctx = canvas.getContext('2d')
+  const ctx = cachedCtx ?? canvas.getContext('2d')
   if (!ctx) return
+  cachedCtx = ctx
 
   ctx.save()
-  ctx.scale(dpr, dpr)
-  const w = rect.width
-  const h = rect.height
+  ctx.scale(cachedDpr, cachedDpr)
+  const w = cachedWidth
+  const h = cachedHeight
   ctx.clearRect(0, 0, w, h)
 
   // Archived collapsed capsules keep their own clean card surface without soda fill
@@ -236,7 +261,14 @@ watch(
 )
 
 onMounted(() => {
-  draw(performance.now())
+  syncCanvasSize(true)
+  const parent = canvasRef.value?.parentElement
+  if (parent && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => {
+      syncCanvasSize(false)
+    })
+    resizeObserver.observe(parent)
+  }
   startLoop()
 })
 
@@ -245,6 +277,11 @@ onBeforeUnmount(() => {
     window.cancelAnimationFrame(rafId)
     rafId = null
   }
+  if (resizeTimer) {
+    window.clearTimeout(resizeTimer)
+  }
+  resizeObserver?.disconnect()
+  resizeObserver = null
 })
 </script>
 

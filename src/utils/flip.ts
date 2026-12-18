@@ -25,6 +25,7 @@ export function playFlipAnimation(
     const last = el.getBoundingClientRect().top
     const deltaY = first - last
     if (Math.abs(deltaY) > 0.5) {
+      el.classList.add('flip-animating')
       el.style.transition = 'none'
       el.style.transform = `translateY(${deltaY}px)`
       if (movedId && el.dataset.taskId === movedId) {
@@ -44,7 +45,7 @@ export function playFlipAnimation(
       const cleanup = () => {
         el.style.transition = ''
         el.style.transform = ''
-        el.classList.remove('flip-gliding')
+        el.classList.remove('flip-gliding', 'flip-animating')
       }
       el.addEventListener('transitionend', cleanup, { once: true })
     })
